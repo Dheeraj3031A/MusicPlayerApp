@@ -170,8 +170,15 @@ public class MusicService extends Service {
     private void onSongCompleted() {
         if (repeatMode == 1) { // Repeat One
             playSong(currentIndex);
-        } else {
+        } else if (repeatMode == 2) { // Repeat All
             playNext();
+        } else { // Repeat Off
+            if (currentIndex < songs.size() - 1 || isShuffle) {
+                playNext();
+            } else {
+                pause();
+                if (songChangedListener != null) songChangedListener.onSongChanged(songs.get(currentIndex), false);
+            }
         }
     }
 
@@ -189,6 +196,14 @@ public class MusicService extends Service {
 
     public void toggleShuffle() { isShuffle = !isShuffle; }
     public void toggleRepeat() { repeatMode = (repeatMode + 1) % 3; }
+    public void seekTo(int position) {
+        if (mediaPlayer != null) {
+            mediaPlayer.seekTo(position);
+        }
+    }
+
+    public int getRepeatMode() { return repeatMode; }
+    public boolean isShuffle() { return isShuffle; }
     public Song getCurrentSong() { return (currentIndex >= 0 && currentIndex < songs.size()) ? songs.get(currentIndex) : null; }
 
     private void showNotification(Song song, boolean isPlaying) {
@@ -208,7 +223,7 @@ public class MusicService extends Service {
                 .setSmallIcon(R.drawable.ic_launcher_foreground) // Replace with a music note icon if you have one
                 .setContentTitle(song.getTitle())
                 .setContentText("Playing Music")
-                .setLargeIcon(null) // Add album art bitmap here if you parse it
+                .setLargeIcon((android.graphics.Bitmap) null) // Add album art bitmap here if you parse it
                 .setContentIntent(contentIntent)
                 .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
                         .setMediaSession(mediaSession.getSessionToken())
@@ -221,7 +236,11 @@ public class MusicService extends Service {
                 .setOngoing(isPlaying) // Persistent when playing
                 .build();
 
-        startForeground(NOTIFICATION_ID, notification);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
     }
 
     private void createNotificationChannel() {
